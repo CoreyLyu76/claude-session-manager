@@ -350,16 +350,23 @@ function listCodexSessionFiles(): string[] {
   return results;
 }
 
-function getCodexSessionMeta(filePath: string): { sessionId: string | null; cwd?: string } {
+function getCodexSessionMeta(filePath: string): { sessionId: string | null; cwd?: string; isSubagent?: boolean } {
   try {
     const content = readHead(filePath, 64 * 1024);
     const firstNewline = content.indexOf('\n');
     const firstLine = firstNewline === -1 ? content : content.slice(0, firstNewline);
     const meta = JSON.parse(firstLine);
     if (meta.type === 'session_meta' && meta.payload?.id) {
+      // Codex collaboration mode writes every spawned sub-thread as its own
+      // rollout file (source: {subagent:{thread_spawn:...}}). Resuming one
+      // shows "This sub-agent is controlled by its parent. Direct input is
+      // disabled." — useless to the user, so callers must filter these out.
+      const src = meta.payload.source;
+      const isSubagent = !!(src && typeof src === 'object' && 'subagent' in src);
       return {
         sessionId: String(meta.payload.id),
         cwd: typeof meta.payload.cwd === 'string' ? meta.payload.cwd : undefined,
+        isSubagent,
       };
     }
   } catch { /* fallthrough */ }
@@ -401,6 +408,8 @@ function getAllSessions(tool: Tool): SessionInfo[] {
     for (const full of files) {
       const meta = getCodexSessionMeta(full);
       if (!meta.sessionId) { continue; }
+      // Sub-agent threads can't be resumed interactively — hide them.
+      if (meta.isSubagent) { continue; }
       const stat = fs.statSync(full);
       const named = names[meta.sessionId];
       const namedForTool = named && named.tool === 'codex' ? named : undefined;
