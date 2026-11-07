@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execSync } from 'child_process';
+import { activatePeerBridge } from './peerBridge';
 
 const HOME = os.homedir();
 const NAMES_FILE = path.join(HOME, '.claude', 'session-names.json');
@@ -1076,6 +1077,7 @@ async function cmdSwitchTool(): Promise<void> {
 
 export function activate(context: vscode.ExtensionContext): void {
   extContext = context;
+  activatePeerBridge(context);
   const stored = context.globalState.get<Tool>(ACTIVE_TOOL_KEY);
   activeTool = TOOL_CYCLE.includes(stored as Tool) ? (stored as Tool) : 'claude';
 
