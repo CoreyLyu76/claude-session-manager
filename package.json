@@ -1,8 +1,8 @@
 {
   "name": "claude-codex-session-manager",
   "displayName": "Claude & Codex Session Manager",
-  "description": "Named session manager for Claude Code and Codex CLI — save, name, and resume sessions from a sidebar panel",
-  "version": "1.12.1",
+  "description": "Named session manager for Claude Code and Codex CLI \u2014 save, name, and resume sessions from a sidebar panel",
+  "version": "1.13.0",
   "publisher": "CoreyLyu",
   "license": "MIT",
   "repository": {
@@ -30,7 +30,8 @@
   ],
   "activationEvents": [
     "onView:claudeSessionsNamed",
-    "onView:claudeSessionsRecent"
+    "onView:claudeSessionsRecent",
+    "onView:claudePeerBridge"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -40,12 +41,12 @@
         "claudeSessionManager.claudePath": {
           "type": "string",
           "default": "",
-          "description": "Path to the claude CLI binary. Auto-detected if empty (checks: VS Code terminal PATH → Homebrew → /usr/local)."
+          "description": "Path to the claude CLI binary. Auto-detected if empty (checks: VS Code terminal PATH \u2192 Homebrew \u2192 /usr/local)."
         },
         "claudeSessionManager.codexPath": {
           "type": "string",
           "default": "",
-          "description": "Path to the codex CLI binary. Auto-detected if empty (checks: VS Code terminal PATH → Homebrew → /usr/local)."
+          "description": "Path to the codex CLI binary. Auto-detected if empty (checks: VS Code terminal PATH \u2192 Homebrew \u2192 /usr/local)."
         },
         "claudeSessionManager.forceModel": {
           "type": "string",
@@ -62,6 +63,18 @@
             "claude-fable-5"
           ],
           "description": "Force a Claude model when resuming sessions. 'session-default' uses whatever the session was saved with; anything else adds --model <value>."
+        },
+        "claudeSessionManager.peerBridgeEnabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "Show and refresh the local Codex peer bridge. Disabling stops HTTP requests; no chats are forwarded automatically."
+        },
+        "claudeSessionManager.peerBridgeConfig": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the local peer bridge JSON configuration. Empty uses ~/.codex/peer-bridge/config.json. The endpoint must use HTTP on loopback; the token is never displayed."
         }
       }
     },
@@ -85,6 +98,11 @@
           "id": "claudeSessionsRecent",
           "name": "Recent",
           "contextualTitle": "Recent Sessions"
+        },
+        {
+          "id": "claudePeerBridge",
+          "name": "Peer Bridge",
+          "contextualTitle": "Codex Peer Communication"
         }
       ]
     },
@@ -136,7 +154,7 @@
       },
       {
         "command": "claude-sessions.switchTool",
-        "title": "Switch Tool (Claude ↔ Codex)",
+        "title": "Switch Tool (Claude \u2194 Codex)",
         "icon": "$(arrow-swap)"
       },
       {
@@ -163,6 +181,26 @@
         "command": "claude-sessions.nameCurrentSession",
         "title": "Name Current Session (add to Named)",
         "icon": "$(star-full)"
+      },
+      {
+        "command": "claude-sessions.peerBridge.send",
+        "title": "Codex Peer Bridge: Send Message",
+        "icon": "$(send)"
+      },
+      {
+        "command": "claude-sessions.peerBridge.refresh",
+        "title": "Codex Peer Bridge: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "claude-sessions.peerBridge.openLog",
+        "title": "Codex Peer Bridge: Open Communication Log",
+        "icon": "$(output)"
+      },
+      {
+        "command": "claude-sessions.peerBridge.configure",
+        "title": "Codex Peer Bridge: Configure",
+        "icon": "$(gear)"
       }
     ],
     "menus": {
@@ -191,6 +229,26 @@
           "command": "claude-sessions.nameSession",
           "when": "view == claudeSessionsRecent",
           "group": "navigation@3"
+        },
+        {
+          "command": "claude-sessions.peerBridge.send",
+          "when": "view == claudePeerBridge",
+          "group": "navigation@5"
+        },
+        {
+          "command": "claude-sessions.peerBridge.refresh",
+          "when": "view == claudePeerBridge",
+          "group": "navigation@6"
+        },
+        {
+          "command": "claude-sessions.peerBridge.openLog",
+          "when": "view == claudePeerBridge",
+          "group": "navigation@7"
+        },
+        {
+          "command": "claude-sessions.peerBridge.configure",
+          "when": "view == claudePeerBridge",
+          "group": "navigation@8"
         }
       ],
       "view/item/context": [
@@ -248,6 +306,11 @@
           "command": "claude-sessions.openSessionFolder",
           "when": "viewItem == named-claude || viewItem == unnamed-claude || viewItem == named-codex || viewItem == unnamed-codex",
           "group": "navigation@4"
+        },
+        {
+          "command": "claude-sessions.peerBridge.send",
+          "when": "view == claudePeerBridge && viewItem == bridgeRemotePeer",
+          "group": "inline@1"
         }
       ],
       "terminal/title/context": [
@@ -267,11 +330,15 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "package": "vsce package",
-    "install-extension": "code --install-extension claude-session-manager-1.8.2.vsix"
+    "install-extension": "code --install-extension claude-codex-session-manager-1.13.0.vsix"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
     "@types/vscode": "^1.85.0",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "ws": "^8.22.1"
   }
 }
