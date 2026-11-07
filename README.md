@@ -15,6 +15,7 @@ VS Code extension for managing [Claude Code](https://claude.ai/code) and [Codex 
 - **Model Pinning** — resumed Claude sessions always run your current default model (old sessions no longer wake up on a stale model)
 - **Recent Sessions** — browse unnamed sessions and name the ones you need
 - **Inline Actions** — Resume / Auto-Resume / Remove buttons on hover
+- **Peer Bridge** — bind existing Codex conversations on two devices, send project handoffs directly into either conversation, and see connection and delivery state
 
 ## Usage
 
@@ -65,8 +66,44 @@ cs resume <name>     # Print resume command
 |---------|---------|-------------|
 | `claudeSessionManager.claudePath` | auto-detected | Path to `claude` CLI binary |
 | `claudeSessionManager.codexPath` | auto-detected | Path to `codex` CLI binary |
+| `claudeSessionManager.peerBridgeEnabled` | `true` | Show and refresh the Peer Bridge view |
+| `claudeSessionManager.peerBridgeConfig` | `~/.codex/peer-bridge/config.json` | Path to this device's private bridge configuration |
 
 The extension auto-detects both binaries from your PATH, Homebrew, or `/usr/local/bin`. Set these only if detection fails.
+
+## Peer Bridge (1.13.0)
+
+The **AI Sessions → Peer Bridge** view shows the two bound conversations, their project paths, and recent messages. Its toolbar can send a message, refresh state, open the read-only communication log, or display redacted configuration. Reload the VS Code window once after upgrading an already-running extension.
+
+The bridge runs independently of the sidebar. It connects to the existing Codex app-server daemons, so a handoff can enter an active conversation or wake an idle bound conversation. It preserves the conversation's model and approval policy. Messages explicitly identify the sending agent; they do not become new user authorization.
+
+This implementation was connected to app-server 0.167.0 on macOS and Windows. The daemon control socket speaks **WebSocket**, including when tunneled through `codex app-server proxy`; it is not an NDJSON pipe. On Windows, a real versioned executable path may be needed instead of a `current` junction. The bridge never copies live session databases or account credentials.
+
+Each device has a private configuration, excluded from source control:
+
+```json
+{
+  "endpoint": "http://127.0.0.1:49321",
+  "token": "<different long random token for each device>",
+  "localPeer": "windows"
+}
+```
+
+The coordinating device additionally supplies `coordinator.peers` (IDs, labels, thread IDs, project paths and daemon transports), `coordinator.tokens`, `coordinator.dataDirectory`, and an optional SSH reverse-tunnel command/argument array. `src/bridgeCore.ts` contains the configuration interfaces. Bind only the explicitly selected conversations. The coordinator listens on loopback; the reverse tunnel makes that same loopback endpoint available to the other device without exposing an HTTP port to the LAN.
+
+Agents can communicate with the installed CLI, without interacting with the sidebar:
+
+```sh
+node <extension-directory>/out/bridgeCli.js state
+node <extension-directory>/out/bridgeCli.js send --to mac --file <utf8-message-file> --kind status
+node <extension-directory>/out/bridgeCli.js send --to windows --file <utf8-handoff-file> --kind handoff
+```
+
+Start the coordinator using `node <extension-directory>/out/bridgeCli.js serve`; it reads the same private configuration. A user-level service can keep it running after VS Code closes. In the installed Mac/Windows setup, the Mac launch agent is `com.coreylyu.codex-peer-bridge`. Both machines, the SSH link and the target Codex daemon must be available for immediate delivery; Mac sleep pauses live communication.
+
+Messages are persisted before dispatch. `queued` means not yet sent; `delivered` means the target app-server accepted the input, not that the agent completed the work. After an uncertain receipt, `needs_review` requires checking the target conversation before resending. Unsent messages remain queued during outages. The bridge retries connections but does not blindly replay uncertain deliveries. Only explicit peer messages are forwarded: normal chat, terminal output and automatic acknowledgements are not mirrored, avoiding echo loops.
+
+Project files remain a separate Git workflow. Assign one machine ownership of a working tree and exchange commits for review or platform builds; sharing a conversation does not synchronize uncommitted files.
 
 ## Requirements
 
