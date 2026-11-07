@@ -100,9 +100,18 @@ class AppServer {
     if (!this.peer.command) throw new Error('Peer has no daemon transport');
     const child = spawn(this.peer.command, this.peer.args || [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     this.child = child;
-    const stream = Duplex.from({ readable: child.stdout, writable: child.stdin }) as Duplex & {
+    const stream = new Duplex({
+      read() { child.stdout.resume(); },
+      write(chunk, encoding, callback) { child.stdin.write(chunk, encoding, callback); },
+      final(callback) { child.stdin.end(callback); },
+      destroy(error, callback) { child.kill(); callback(error); },
+    }) as Duplex & {
       setTimeout: () => Duplex; setNoDelay: () => Duplex; setKeepAlive: () => Duplex;
     };
+    child.stdout.on('data', chunk => { if (!stream.push(chunk)) child.stdout.pause(); });
+    child.stdout.once('end', () => stream.push(null));
+    child.stdout.once('error', error => stream.destroy(error));
+    child.stdin.once('error', error => stream.destroy(error));
     // HTTP accepts a duplex stream returned by createConnection. It may apply
     // these optional socket hints; our handshake timer handles deadlines.
     stream.setTimeout = stream.setNoDelay = stream.setKeepAlive = () => stream;
