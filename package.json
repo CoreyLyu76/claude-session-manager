@@ -2,7 +2,7 @@
   "name": "claude-codex-session-manager",
   "displayName": "Claude & Codex Session Manager",
   "description": "Named session manager for Claude Code and Codex CLI \u2014 save, name, and resume sessions from a sidebar panel",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "publisher": "CoreyLyu",
   "license": "MIT",
   "repository": {
@@ -330,7 +330,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "package": "vsce package",
-    "install-extension": "code --install-extension claude-codex-session-manager-1.13.0.vsix"
+    "install-extension": "code --install-extension claude-codex-session-manager-1.13.1.vsix"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",

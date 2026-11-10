@@ -855,8 +855,10 @@ function buildResumeCommand(tool: Tool, bin: string, sessionId: string, auto = f
   }
   // Old sessions saved an outdated model. Pass --model explicitly to force
   // the user's current default (from ~/.claude/settings.json) on resume.
+  // Quote it: /model writes ids like `claude-opus-5-5[1m]`, and zsh treats an
+  // unquoted `[1m]` as a glob and aborts with "no matches found".
   const model = readClaudeDefaultModel();
-  const modelFlag = model ? ` --model ${model}` : '';
+  const modelFlag = model ? ` --model ${shellQuote(model)}` : '';
   if (auto) { return `${bin} --dangerously-skip-permissions${modelFlag} --resume ${sessionId}`; }
   return `${bin}${modelFlag} --resume ${sessionId}`;
 }
@@ -896,7 +898,7 @@ async function cmdNewAutoSession(): Promise<void> {
     cmd = `${bin} --dangerously-bypass-approvals-and-sandbox`;
   } else {
     const model = readClaudeDefaultModel();
-    const modelFlag = model ? ` --model ${model}` : '';
+    const modelFlag = model ? ` --model ${shellQuote(model)}` : '';
     cmd = `${bin} --dangerously-skip-permissions${modelFlag}`;
   }
   // Use workspace folder as cwd if any
