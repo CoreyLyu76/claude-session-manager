@@ -2,7 +2,7 @@
   "name": "claude-codex-session-manager",
   "displayName": "Claude & Codex Session Manager",
   "description": "Named session manager for Claude Code and Codex CLI \u2014 save, name, and resume sessions from a sidebar panel",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "publisher": "CoreyLyu",
   "license": "MIT",
   "repository": {

@@ -847,17 +847,165 @@ function readClaudeDefaultModel(): string | undefined {
     ?? modelFromSettingsFile('settings.json');
 }
 
+// ---- Model family upgrade ----
+// A session resumes on whatever model its file last recorded, so old
+// conversations silently stay on retired versions. Forcing the global default
+// instead turns every Fable conversation into Opus. Upgrade within the family:
+// the newest version of a family is whichever id appears in the pins or in any
+// recently active session, so new releases are picked up without code changes.
+
+const MODEL_ID_RE = /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?:-(\d{8}))?$/;
+
+function parseModelId(id: string): { family: string; rank: number[] } | undefined {
+  const m = MODEL_ID_RE.exec(id.replace(/\[1m\]$/, ''));
+  if (!m) { return undefined; }
+  return { family: m[1], rank: [Number(m[2]), Number(m[3] ?? 0), Number(m[4] ?? 0)] };
+}
+
+function rankGreater(a: number[], b: number[]): boolean {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) { return a[i] > b[i]; }
+  }
+  return false;
+}
+
+function readTail(filePath: string, maxBytes = 256 * 1024): string {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const size = fs.fstatSync(fd).size;
+    const len = Math.min(size, maxBytes);
+    const buf = Buffer.allocUnsafe(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    return buf.toString('utf-8');
+  } catch {
+    return '';
+  } finally {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+  }
+}
+
+function lastModelInFile(filePath: string): string | undefined {
+  const ids = [...readTail(filePath).matchAll(/"model":"(claude-[^"]+)"/g)].map(m => m[1]);
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (parseModelId(ids[i])) { return ids[i]; }
+  }
+  return undefined;
+}
+
+function listClaudeSessionFiles(): string[] {
+  const files: string[] = [];
+  if (!fs.existsSync(CLAUDE_PROJECTS_DIR)) { return files; }
+  for (const dir of fs.readdirSync(CLAUDE_PROJECTS_DIR)) {
+    const full = path.join(CLAUDE_PROJECTS_DIR, dir);
+    try {
+      if (!fs.statSync(full).isDirectory()) { continue; }
+      for (const f of fs.readdirSync(full)) {
+        if (f.endsWith('.jsonl')) { files.push(path.join(full, f)); }
+      }
+    } catch { /* unreadable project dir */ }
+  }
+  return files;
+}
+
+function latestModelsByFamily(): Map<string, string> {
+  const best = new Map<string, { id: string; rank: number[] }>();
+  const consider = (id: string | undefined) => {
+    if (!id) { return; }
+    const bare = id.replace(/\[1m\]$/, '');
+    const p = parseModelId(bare);
+    if (!p) { return; }
+    const cur = best.get(p.family);
+    if (!cur || rankGreater(p.rank, cur.rank)) { best.set(p.family, { id: bare, rank: p.rank }); }
+  };
+  consider(modelFromSettingsFile('settings.local.json'));
+  consider(modelFromSettingsFile('settings.json'));
+  const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+  const recent = listClaudeSessionFiles()
+    .map(f => { try { return { f, t: fs.statSync(f).mtimeMs }; } catch { return { f, t: 0 }; } })
+    .filter(x => x.t >= cutoff)
+    .sort((a, b) => b.t - a.t)
+    .slice(0, 300);
+  for (const { f } of recent) { consider(lastModelInFile(f)); }
+  return new Map([...best].map(([k, v]) => [k, v.id]));
+}
+
+// Model to resume a session on: its own family at the newest version. If the
+// user's pin is the same family, use the pin so its context-size suffix
+// (e.g. `[1m]`) carries over to large sessions.
+function resumeModelFor(sessionId: string, latest = latestModelsByFamily()): string | undefined {
+  const cfg = vscode.workspace.getConfiguration('claudeSessionManager');
+  const forced = cfg.get<string>('forceModel');
+  if (forced && forced.trim() && forced !== 'session-default') { return forced.trim(); }
+  const file = listClaudeSessionFiles().find(f => path.basename(f, '.jsonl') === sessionId);
+  const own = file ? lastModelInFile(file) : undefined;
+  const pin = readClaudeDefaultModel();
+  const ownFamily = own ? parseModelId(own)?.family : undefined;
+  if (!ownFamily) { return pin; }
+  const pinFamily = pin ? parseModelId(pin)?.family : undefined;
+  if (pin && pinFamily === ownFamily) { return pin; }
+  return latest.get(ownFamily) ?? own;
+}
+
+function liveResumeIds(): Set<string> {
+  try {
+    const ps = execSync('ps -axww -o command', { encoding: 'utf-8' });
+    return new Set([...ps.matchAll(/--resume\s+([0-9a-f-]{36})/g)].map(m => m[1]));
+  } catch {
+    return new Set();
+  }
+}
+
+// Rewrite persisted model ids in every Claude session to the newest version of
+// the same family, so `claude --resume` and `/resume` pick them up too.
+// Changed files are backed up first; live sessions are skipped; backups older
+// than 14 days are pruned so repeated runs don't fill the disk.
+function upgradeSessionModels(): { patched: number; skippedLive: number; backupDir: string } {
+  const latest = latestModelsByFamily();
+  const live = liveResumeIds();
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const backupDir = path.join(HOME, '.claude', `session-model-patch-backup-${stamp}`);
+  let patched = 0, skippedLive = 0;
+  for (const file of listClaudeSessionFiles()) {
+    if (live.has(path.basename(file, '.jsonl'))) { skippedLive++; continue; }
+    const own = lastModelInFile(file);
+    const fam = own ? parseModelId(own)?.family : undefined;
+    if (!own || !fam || latest.get(fam) === own) { continue; }
+    let text: string;
+    try { text = fs.readFileSync(file, 'utf-8'); } catch { continue; }
+    const updated = text.replace(/"model":"(claude-[^"]+)"/g, (whole, id: string) => {
+      const p = parseModelId(id);
+      const target = p ? latest.get(p.family) : undefined;
+      return target && target !== id ? `"model":"${target}"` : whole;
+    });
+    if (updated === text) { continue; }
+    try {
+      fs.mkdirSync(backupDir, { recursive: true });
+      fs.copyFileSync(file, path.join(backupDir, path.basename(file)));
+      fs.writeFileSync(file, updated);
+      patched++;
+    } catch { /* leave file as-is */ }
+  }
+  try {
+    const cutoff = Date.now() - 14 * 24 * 3600 * 1000;
+    for (const d of fs.readdirSync(path.join(HOME, '.claude'))) {
+      if (!d.startsWith('session-model-patch-backup-')) { continue; }
+      const full = path.join(HOME, '.claude', d);
+      if (fs.statSync(full).mtimeMs < cutoff) { fs.rmSync(full, { recursive: true, force: true }); }
+    }
+  } catch { /* pruning is best-effort */ }
+  return { patched, skippedLive, backupDir };
+}
+
 function buildResumeCommand(tool: Tool, bin: string, sessionId: string, auto = false): string {
   if (tool === 'codex') {
     return auto
       ? `${bin} resume ${sessionId} --dangerously-bypass-approvals-and-sandbox`
       : `${bin} resume ${sessionId}`;
   }
-  // Old sessions saved an outdated model. Pass --model explicitly to force
-  // the user's current default (from ~/.claude/settings.json) on resume.
-  // Quote it: /model writes ids like `claude-opus-5-5[1m]`, and zsh treats an
-  // unquoted `[1m]` as a glob and aborts with "no matches found".
-  const model = readClaudeDefaultModel();
+  // Quote the model: ids like `claude-opus-5-5[1m]` contain `[1m]`, which zsh
+  // treats as a glob and aborts with "no matches found".
+  const model = resumeModelFor(sessionId);
   const modelFlag = model ? ` --model ${shellQuote(model)}` : '';
   if (auto) { return `${bin} --dangerously-skip-permissions${modelFlag} --resume ${sessionId}`; }
   return `${bin}${modelFlag} --resume ${sessionId}`;
@@ -916,66 +1064,27 @@ async function cmdNewAutoSession(): Promise<void> {
 // so after a model upgrade every old conversation silently stays on the old
 // model. This migrates them all at once: backup first, skip live sessions.
 async function cmdUpdateAllModels(): Promise<void> {
-  const target = readClaudeDefaultModel();
-  if (!target) {
-    vscode.window.showErrorMessage('No default model found in ~/.claude/settings.local.json or settings.json.');
+  const latest = latestModelsByFamily();
+  if (latest.size === 0) {
+    vscode.window.showErrorMessage('No Claude model ids found in settings or recent sessions.');
     return;
   }
+  const summary = [...latest.values()].join(', ');
   const choice = await vscode.window.showWarningMessage(
-    `Rewrite the saved model of ALL Claude sessions to "${target}"? ` +
+    `Upgrade every Claude session to the newest model of its own family (${summary})? ` +
     'Files are backed up first; sessions currently running are skipped.',
-    { modal: true }, 'Update All'
+    { modal: true }, 'Upgrade All'
   );
-  if (choice !== 'Update All') { return; }
-
-  // Sessions with a live `claude --resume <id>` process must not be touched.
-  let liveIds = new Set<string>();
-  try {
-    const ps = execSync('ps -axww -o command', { encoding: 'utf-8' });
-    liveIds = new Set([...ps.matchAll(/--resume\s+([0-9a-f-]{36})/g)].map(m => m[1]));
-  } catch { /* ps unavailable; proceed without skip list */ }
-
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const backupDir = path.join(HOME, '.claude', `session-model-patch-backup-${stamp}`);
-  const modelRe = /"model":"claude-[^"]+"/g;
-  const replacement = `"model":"${target}"`;
-
-  await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'Updating session models', cancellable: false },
-    async (progress) => {
-      const files: string[] = [];
-      for (const dir of fs.readdirSync(CLAUDE_PROJECTS_DIR)) {
-        const full = path.join(CLAUDE_PROJECTS_DIR, dir);
-        try {
-          if (!fs.statSync(full).isDirectory()) { continue; }
-          for (const f of fs.readdirSync(full)) {
-            if (f.endsWith('.jsonl')) { files.push(path.join(full, f)); }
-          }
-        } catch { /* unreadable project dir */ }
-      }
-      let patched = 0, skippedLive = 0;
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (i % 20 === 0) { progress.report({ message: `${i}/${files.length}` }); }
-        if (liveIds.has(path.basename(file, '.jsonl'))) { skippedLive++; continue; }
-        let text: string;
-        try { text = fs.readFileSync(file, 'utf-8'); } catch { continue; }
-        if (!modelRe.test(text)) { continue; }
-        modelRe.lastIndex = 0;
-        const updated = text.replace(modelRe, replacement);
-        if (updated === text) { continue; }
-        fs.mkdirSync(backupDir, { recursive: true });
-        fs.copyFileSync(file, path.join(backupDir, path.basename(file)));
-        fs.writeFileSync(file, updated);
-        patched++;
-      }
-      const skipNote = skippedLive ? `, ${skippedLive} live session(s) skipped` : '';
-      vscode.window.showInformationMessage(
-        patched
-          ? `Updated ${patched} session(s) to ${target}${skipNote}. Backup: ${backupDir}`
-          : `All sessions already on ${target}${skipNote}.`
-      );
-    }
+  if (choice !== 'Upgrade All') { return; }
+  const r = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: 'Upgrading session models', cancellable: false },
+    async () => upgradeSessionModels()
+  );
+  const skipNote = r.skippedLive ? `, ${r.skippedLive} live session(s) skipped` : '';
+  vscode.window.showInformationMessage(
+    r.patched
+      ? `Upgraded ${r.patched} session(s)${skipNote}. Backup: ${r.backupDir}`
+      : `All sessions already on the newest models${skipNote}.`
   );
 }
 
@@ -1127,6 +1236,16 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     } catch { /* restore is best-effort */ }
     backupNamedSessions();
+    // New model releases should reach old conversations without the user
+    // having to remember a command; this is idempotent once all are current.
+    try {
+      const u = upgradeSessionModels();
+      if (u.patched) {
+        vscode.window.showInformationMessage(
+          `Upgraded ${u.patched} old session(s) to the newest model of their family.`
+        );
+      }
+    } catch { /* upgrade is best-effort */ }
   }, 2000);
   const interval = setInterval(() => {
     try { restoreMissingNamedSessions(); } catch { /* best-effort */ }
