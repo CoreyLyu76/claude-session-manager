@@ -1,8 +1,8 @@
 {
   "name": "claude-codex-session-manager",
   "displayName": "Claude & Codex Session Manager",
-  "description": "Named session manager for Claude Code and Codex CLI \u2014 save, name, and resume sessions from a sidebar panel",
-  "version": "1.14.0",
+  "description": "%description%",
+  "version": "2.4.0",
   "publisher": "CoreyLyu",
   "license": "MIT",
   "repository": {
@@ -10,7 +10,7 @@
     "url": "https://github.com/CoreyLyu76/claude-session-manager.git"
   },
   "bugs": {
-    "url": "https://github.com/medialord/claude-session-manager/issues"
+    "url": "https://github.com/CoreyLyu76/claude-session-manager/issues"
   },
   "keywords": [
     "claude-code",
@@ -31,7 +31,13 @@
   "activationEvents": [
     "onView:claudeSessionsNamed",
     "onView:claudeSessionsRecent",
-    "onView:claudePeerBridge"
+    "onView:claudePeerBridgePane",
+    "onStartupFinished",
+    "onView:claudeSessionLinksPane",
+    "onView:claudeSessionsDashboard",
+    "onView:claudeSessionsActive",
+    "onView:claudeSessionsChanges",
+    "onView:claudeSessionsTasksPage"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -41,12 +47,12 @@
         "claudeSessionManager.claudePath": {
           "type": "string",
           "default": "",
-          "description": "Path to the claude CLI binary. Auto-detected if empty (checks: VS Code terminal PATH \u2192 Homebrew \u2192 /usr/local)."
+          "description": "Path to the claude CLI binary. Auto-detected if empty (checks: VS Code terminal PATH → Homebrew → /usr/local)."
         },
         "claudeSessionManager.codexPath": {
           "type": "string",
           "default": "",
-          "description": "Path to the codex CLI binary. Auto-detected if empty (checks: VS Code terminal PATH \u2192 Homebrew \u2192 /usr/local)."
+          "description": "Path to the codex CLI binary. Auto-detected if empty (checks: VS Code terminal PATH → Homebrew → /usr/local)."
         },
         "claudeSessionManager.forceModel": {
           "type": "string",
@@ -75,6 +81,66 @@
           "default": "",
           "scope": "machine",
           "description": "Absolute path to the local peer bridge JSON configuration. Empty uses ~/.codex/peer-bridge/config.json. The endpoint must use HTTP on loopback; the token is never displayed."
+        },
+        "claudeSessionManager.notifyWhenWaiting": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.notifyWhenWaiting%"
+        },
+        "claudeSessionManager.usage.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.usage.enabled%"
+        },
+        "claudeSessionManager.usage.claudeKeychain": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.usage.claudeKeychain%"
+        },
+        "claudeSessionManager.classicLists": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.classicLists%"
+        },
+        "claudeSessionManager.notifyOS": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.notifyOS%"
+        },
+        "claudeSessionManager.notifySound": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.notifySound%"
+        },
+        "claudeSessionManager.worktreeSetupCommand": {
+          "type": "string",
+          "default": "",
+          "description": "%config.worktreeSetupCommand%"
+        },
+        "claudeSessionManager.autoUpdateTools": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.autoUpdateTools%"
+        },
+        "claudeSessionManager.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh"
+          ],
+          "default": "auto",
+          "description": "%config.language%"
+        },
+        "claudeSessionManager.defaultAutoMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.defaultAutoMode%"
+        },
+        "claudeSessionManager.autoUpgradeConversationModels": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.autoUpgradeConversationModels%"
         }
       }
     },
@@ -82,104 +148,160 @@
       "activitybar": [
         {
           "id": "claude-sessions",
-          "title": "AI Sessions",
-          "icon": "$(comment-discussion)"
+          "title": "%container.claude-sessions%",
+          "icon": "$(organization)"
+        },
+        {
+          "id": "claude-changes",
+          "title": "%container.claude-changes%",
+          "icon": "$(git-compare)"
+        },
+        {
+          "id": "claude-tasks",
+          "title": "%container.claude-tasks%",
+          "icon": "$(checklist)"
+        },
+        {
+          "id": "claude-links",
+          "title": "%container.claude-links%",
+          "icon": "$(link)"
         }
       ]
     },
     "views": {
       "claude-sessions": [
         {
+          "type": "webview",
+          "id": "claudeSessionsDashboard",
+          "name": "%view.claudeSessionsDashboard%",
+          "contextualTitle": "%view.claudeSessionsDashboard.context%"
+        },
+        {
+          "id": "claudeSessionsActive",
+          "name": "%view.claudeSessionsActive%",
+          "contextualTitle": "%view.claudeSessionsActive.context%",
+          "when": "config.claudeSessionManager.classicLists",
+          "visibility": "collapsed"
+        },
+        {
           "id": "claudeSessionsNamed",
-          "name": "Named",
-          "contextualTitle": "Named Sessions"
+          "name": "%view.claudeSessionsNamed%",
+          "contextualTitle": "Named Sessions",
+          "when": "config.claudeSessionManager.classicLists",
+          "visibility": "collapsed"
         },
         {
           "id": "claudeSessionsRecent",
-          "name": "Recent",
-          "contextualTitle": "Recent Sessions"
+          "name": "%view.claudeSessionsRecent%",
+          "contextualTitle": "Recent Sessions",
+          "when": "config.claudeSessionManager.classicLists",
+          "visibility": "collapsed"
+        }
+      ],
+      "claude-changes": [
+        {
+          "id": "claudeSessionsChanges",
+          "name": "%view.claudeSessionsChanges%",
+          "contextualTitle": "%view.claudeSessionsChanges.context%"
+        }
+      ],
+      "claude-tasks": [
+        {
+          "id": "claudeSessionsTasksPage",
+          "name": "%view.claudeSessionsTasksPage%",
+          "contextualTitle": "%view.claudeSessionsTasksPage.context%",
+          "type": "webview"
         },
         {
-          "id": "claudePeerBridge",
+          "id": "claudePeerBridgePane",
           "name": "Peer Bridge",
-          "contextualTitle": "Codex Peer Communication"
+          "contextualTitle": "Codex Peer Communication",
+          "visibility": "collapsed",
+          "when": "config.claudeSessionManager.peerBridgeEnabled"
+        }
+      ],
+      "claude-links": [
+        {
+          "id": "claudeSessionLinksPane",
+          "name": "%view.claudeSessionLinksPane%",
+          "contextualTitle": "%view.claudeSessionLinksPane.context%"
         }
       ]
     },
     "commands": [
       {
         "command": "claude-sessions.refresh",
-        "title": "Refresh Sessions",
+        "title": "%command.refresh%",
         "icon": "$(refresh)"
       },
       {
         "command": "claude-sessions.nameSession",
-        "title": "Name This Session",
+        "title": "%command.nameSession%",
         "icon": "$(edit)"
       },
       {
         "command": "claude-sessions.renameSession",
-        "title": "Rename Session",
+        "title": "%command.renameSession%",
         "icon": "$(edit)"
       },
       {
         "command": "claude-sessions.resumeSession",
-        "title": "Resume Session",
+        "title": "%command.resumeSession%",
         "icon": "$(play)"
       },
       {
         "command": "claude-sessions.resumeSessionAuto",
-        "title": "Resume in Auto Mode (skip permissions)",
+        "title": "%command.resumeSessionAuto%",
         "icon": "$(rocket)"
       },
       {
         "command": "claude-sessions.resumeSessionHappy",
-        "title": "Resume in Happy (mobile bridge)",
+        "title": "%command.resumeSessionHappy%",
         "icon": "$(device-mobile)"
       },
       {
         "command": "claude-sessions.deleteName",
-        "title": "Remove Name",
+        "title": "%command.deleteName%",
         "icon": "$(close)"
       },
       {
         "command": "claude-sessions.copyResumeCommand",
-        "title": "Copy Resume Command",
+        "title": "%command.copyResumeCommand%",
         "icon": "$(copy)"
       },
       {
         "command": "claude-sessions.openSessionFolder",
-        "title": "Open Session File",
+        "title": "%command.openSessionFolder%",
         "icon": "$(folder-opened)"
       },
       {
         "command": "claude-sessions.switchTool",
-        "title": "Switch Tool (Claude \u2194 Codex)",
+        "title": "%command.switchTool%",
         "icon": "$(arrow-swap)"
       },
       {
         "command": "claude-sessions.newAutoSession",
-        "title": "New Auto Session (skip permissions)",
+        "title": "%command.newAutoSession%",
         "icon": "$(rocket)"
       },
       {
         "command": "claude-sessions.backupNamed",
-        "title": "AI Sessions: Backup Named Sessions Now",
+        "title": "%command.backupNamed%",
         "icon": "$(archive)"
       },
       {
         "command": "claude-sessions.restoreMissing",
-        "title": "AI Sessions: Restore Missing Named Sessions",
+        "title": "%command.restoreMissing%",
         "icon": "$(history)"
       },
       {
         "command": "claude-sessions.updateAllModels",
-        "title": "Update All Sessions to Current Model",
+        "title": "%command.updateAllModels%",
         "icon": "$(sync)"
       },
       {
         "command": "claude-sessions.nameCurrentSession",
-        "title": "Name Current Session (add to Named)",
+        "title": "%command.nameCurrentSession%",
         "icon": "$(star-full)"
       },
       {
@@ -201,19 +323,412 @@
         "command": "claude-sessions.peerBridge.configure",
         "title": "Codex Peer Bridge: Configure",
         "icon": "$(gear)"
+      },
+      {
+        "command": "claude-sessions.showLinks",
+        "title": "%command.showLinks%",
+        "category": "AI Sessions",
+        "icon": "$(link)"
+      },
+      {
+        "command": "claude-sessions.selectLinkSession",
+        "title": "%command.selectLinkSession%",
+        "category": "AI Sessions",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "claude-sessions.refreshLinks",
+        "title": "%command.refreshLinks%",
+        "category": "AI Sessions",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "claude-sessions.copyLink",
+        "title": "%command.copyLink%",
+        "category": "AI Sessions",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "claude-sessions.locateLink",
+        "title": "%command.locateLink%",
+        "category": "AI Sessions",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "claude-sessions.openDashboard",
+        "title": "%command.openDashboard%",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "claude-sessions.search",
+        "title": "%command.search%",
+        "icon": "$(search)"
+      },
+      {
+        "command": "claude-sessions.newSession",
+        "title": "%command.newSession%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "claude-sessions.newWorktreeSession",
+        "title": "%command.newWorktreeSession%",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "claude-sessions.manageWorktrees",
+        "title": "%command.manageWorktrees%",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "claude-sessions.showUsage",
+        "title": "%command.showUsage%",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "claude-sessions.focusSession",
+        "title": "%command.focusSession%",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "claude-sessions.focusNextWaiting",
+        "title": "%command.focusNextWaiting%",
+        "icon": "$(bell-dot)"
+      },
+      {
+        "command": "claude-sessions.refreshActive",
+        "title": "%command.refreshActive%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "claude-sessions.toggleGroup",
+        "title": "%command.toggleGroup%",
+        "icon": "$(group-by-ref-type)"
+      },
+      {
+        "command": "claude-sessions.sendSelection",
+        "title": "%command.sendSelection%",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "claude-sessions.sendFile",
+        "title": "%command.sendFile%",
+        "icon": "$(file-symlink-file)"
+      },
+      {
+        "command": "claude-sessions.sendDiagnostics",
+        "title": "%command.sendDiagnostics%",
+        "icon": "$(warning)"
+      },
+      {
+        "command": "claude-sessions.sendDiff",
+        "title": "%command.sendDiff%",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "claude-sessions.sendComment",
+        "title": "%command.sendComment%",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "claude-sessions.dispatch",
+        "title": "%command.dispatch%",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "claude-sessions.githubTasks",
+        "title": "%command.githubTasks%",
+        "icon": "$(github)"
+      },
+      {
+        "command": "claude-sessions.automations",
+        "title": "%command.automations%",
+        "icon": "$(clock)"
+      },
+      {
+        "command": "claudeSessions.review.refresh",
+        "title": "%command.review.refresh%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "claudeSessions.review.openAll",
+        "title": "%command.review.openAll%",
+        "icon": "$(diff-multiple)"
+      },
+      {
+        "command": "claudeSessions.review.sendNotes",
+        "title": "%command.review.sendNotes%",
+        "icon": "$(send)"
+      },
+      {
+        "command": "claudeSessions.review.clearNotes",
+        "title": "%command.review.clearNotes%",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "claudeSessions.review.askCommitMessage",
+        "title": "%command.review.askCommitMessage%",
+        "icon": "$(git-commit)"
+      },
+      {
+        "command": "claudeSessions.review.askPrDescription",
+        "title": "%command.review.askPrDescription%",
+        "icon": "$(git-pull-request)"
+      },
+      {
+        "command": "claudeSessions.review.sendFailedChecks",
+        "title": "%command.review.sendFailedChecks%",
+        "icon": "$(error)"
+      },
+      {
+        "command": "claudeSessions.review.sendPrReviews",
+        "title": "%command.review.sendPrReviews%",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "claudeSessions.review.openDiff",
+        "title": "%command.review.openDiff%"
+      },
+      {
+        "command": "claudeSessions.review.openFile",
+        "title": "%command.review.openFile%",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "claudeSessions.review.openNote",
+        "title": "%command.review.openNote%"
+      },
+      {
+        "command": "claudeSessions.review.addNote",
+        "title": "%command.review.addNote%"
+      },
+      {
+        "command": "claudeSessions.review.deleteNote",
+        "title": "%command.review.deleteNote%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "claude-sessions.openChat",
+        "title": "%command.openChat%",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "claude-sessions.mobile.start",
+        "title": "%command.mobile.start%",
+        "icon": "$(device-mobile)"
+      },
+      {
+        "command": "claude-sessions.mobile.stop",
+        "title": "%command.mobile.stop%",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "claude-sessions.showHidden",
+        "title": "%command.showHidden%"
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "title": "%command.focusIndex%"
+      },
+      {
+        "command": "claude-sessions.assign",
+        "title": "%command.assign%"
+      },
+      {
+        "command": "claude-sessions.hooks.install",
+        "title": "%command.hooks.install%"
+      },
+      {
+        "command": "claude-sessions.hooks.uninstall",
+        "title": "%command.hooks.uninstall%"
+      },
+      {
+        "command": "claude-sessions.hooks.status",
+        "title": "%command.hooks.status%"
+      },
+      {
+        "command": "claude-sessions.staff.new",
+        "title": "%command.staff.new%",
+        "icon": "$(person-add)"
+      },
+      {
+        "command": "claude-sessions.staff.assign",
+        "title": "%command.staff.assign%",
+        "icon": "$(play)"
+      },
+      {
+        "command": "claude-sessions.staff.editRole",
+        "title": "%command.staff.editRole%",
+        "icon": "$(book)"
+      },
+      {
+        "command": "claude-sessions.staff.editMemory",
+        "title": "%command.staff.editMemory%",
+        "icon": "$(notebook)"
+      },
+      {
+        "command": "claude-sessions.staff.rename",
+        "title": "%command.staff.rename%",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "claude-sessions.staff.settings",
+        "title": "%command.staff.settings%",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "claude-sessions.staff.attach",
+        "title": "%command.staff.attach%",
+        "icon": "$(person)"
+      },
+      {
+        "command": "claude-sessions.staff.detach",
+        "title": "%command.staff.detach%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "claude-sessions.staff.remove",
+        "title": "%command.staff.remove%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "claude-sessions.project.move",
+        "title": "%command.project.move%"
+      },
+      {
+        "command": "claude-sessions.project.new",
+        "title": "%command.project.new%"
+      },
+      {
+        "command": "claude-sessions.project.rename",
+        "title": "%command.project.rename%"
+      },
+      {
+        "command": "claude-sessions.checkCliUpdates",
+        "title": "%command.checkCliUpdates%",
+        "icon": "$(arrow-circle-up)"
       }
     ],
     "menus": {
       "view/title": [
         {
+          "command": "claude-sessions.staff.new",
+          "when": "view == claudeSessionsDashboard",
+          "group": "navigation@-2"
+        },
+        {
+          "command": "claude-sessions.newAutoSession",
+          "when": "view == claudeSessionsDashboard",
+          "group": "navigation@-1"
+        },
+        {
+          "command": "claude-sessions.newSession",
+          "when": "view == claudeSessionsDashboard",
+          "group": "navigation@0"
+        },
+        {
+          "command": "claude-sessions.search",
+          "when": "view == claudeSessionsDashboard",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claude-sessions.focusNextWaiting",
+          "when": "view == claudeSessionsDashboard",
+          "group": "navigation@2"
+        },
+        {
+          "command": "claude-sessions.openDashboard",
+          "when": "view == claudeSessionsDashboard",
+          "group": "1_a@1"
+        },
+        {
+          "command": "claude-sessions.newWorktreeSession",
+          "when": "view == claudeSessionsDashboard",
+          "group": "1_a@2"
+        },
+        {
+          "command": "claude-sessions.manageWorktrees",
+          "when": "view == claudeSessionsDashboard",
+          "group": "1_a@3"
+        },
+        {
+          "command": "claude-sessions.showUsage",
+          "when": "view == claudeSessionsDashboard",
+          "group": "2_b@1"
+        },
+        {
+          "command": "claude-sessions.nameCurrentSession",
+          "when": "view == claudeSessionsDashboard",
+          "group": "2_b@2"
+        },
+        {
+          "command": "claude-sessions.updateAllModels",
+          "when": "view == claudeSessionsDashboard",
+          "group": "2_b@3"
+        },
+        {
+          "command": "claude-sessions.restoreMissing",
+          "when": "view == claudeSessionsDashboard",
+          "group": "3_c@1"
+        },
+        {
+          "command": "claude-sessions.backupNamed",
+          "when": "view == claudeSessionsDashboard",
+          "group": "3_c@2"
+        },
+        {
+          "command": "claude-sessions.search",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "navigation@-2"
+        },
+        {
+          "command": "claude-sessions.newSession",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "navigation@-1"
+        },
+        {
+          "command": "claude-sessions.newWorktreeSession",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "1_new@1"
+        },
+        {
+          "command": "claude-sessions.manageWorktrees",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "1_new@2"
+        },
+        {
+          "command": "claude-sessions.toggleGroup",
+          "when": "view == claudeSessionsRecent",
+          "group": "navigation@4"
+        },
+        {
+          "command": "claude-sessions.showUsage",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "2_more@1"
+        },
+        {
+          "command": "claude-sessions.newSession",
+          "when": "view == claudeSessionsActive",
+          "group": "navigation@2"
+        },
+        {
+          "command": "claude-sessions.focusNextWaiting",
+          "when": "view == claudeSessionsActive",
+          "group": "navigation@3"
+        },
+        {
+          "command": "claude-sessions.refreshActive",
+          "when": "view == claudeSessionsActive",
+          "group": "navigation@4"
+        },
+        {
           "command": "claude-sessions.newAutoSession",
           "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
-          "group": "navigation@0"
+          "group": "2_more@2"
         },
         {
           "command": "claude-sessions.updateAllModels",
           "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
-          "group": "navigation@1"
+          "group": "2_more@2"
         },
         {
           "command": "claude-sessions.switchTool",
@@ -228,27 +743,102 @@
         {
           "command": "claude-sessions.nameSession",
           "when": "view == claudeSessionsRecent",
-          "group": "navigation@3"
+          "group": "2_more@3"
         },
         {
           "command": "claude-sessions.peerBridge.send",
-          "when": "view == claudePeerBridge",
+          "when": "view == claudePeerBridgePane",
           "group": "navigation@5"
         },
         {
           "command": "claude-sessions.peerBridge.refresh",
-          "when": "view == claudePeerBridge",
+          "when": "view == claudePeerBridgePane",
           "group": "navigation@6"
         },
         {
           "command": "claude-sessions.peerBridge.openLog",
-          "when": "view == claudePeerBridge",
+          "when": "view == claudePeerBridgePane",
           "group": "navigation@7"
         },
         {
           "command": "claude-sessions.peerBridge.configure",
-          "when": "view == claudePeerBridge",
+          "when": "view == claudePeerBridgePane",
           "group": "navigation@8"
+        },
+        {
+          "command": "claude-sessions.selectLinkSession",
+          "when": "view == claudeSessionLinksPane",
+          "group": "navigation@0"
+        },
+        {
+          "command": "claude-sessions.refreshLinks",
+          "when": "view == claudeSessionLinksPane",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claude-sessions.switchTool",
+          "when": "view == claudeSessionsDashboard",
+          "group": "2_b@0"
+        },
+        {
+          "command": "claudeSessions.review.openAll",
+          "when": "view == claudeSessionsChanges",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claudeSessions.review.sendNotes",
+          "when": "view == claudeSessionsChanges",
+          "group": "navigation@2"
+        },
+        {
+          "command": "claudeSessions.review.refresh",
+          "when": "view == claudeSessionsChanges",
+          "group": "navigation@3"
+        },
+        {
+          "command": "claudeSessions.review.askCommitMessage",
+          "when": "view == claudeSessionsChanges",
+          "group": "1_ask@1"
+        },
+        {
+          "command": "claudeSessions.review.askPrDescription",
+          "when": "view == claudeSessionsChanges",
+          "group": "1_ask@2"
+        },
+        {
+          "command": "claudeSessions.review.sendFailedChecks",
+          "when": "view == claudeSessionsChanges",
+          "group": "2_pr@1"
+        },
+        {
+          "command": "claudeSessions.review.sendPrReviews",
+          "when": "view == claudeSessionsChanges",
+          "group": "2_pr@2"
+        },
+        {
+          "command": "claudeSessions.review.clearNotes",
+          "when": "view == claudeSessionsChanges",
+          "group": "3_notes@1"
+        },
+        {
+          "command": "claude-sessions.showHidden",
+          "when": "view == claudeSessionsDashboard",
+          "group": "3_c@3"
+        },
+        {
+          "command": "claude-sessions.hooks.install",
+          "when": "view == claudeSessionsDashboard",
+          "group": "4_d@1"
+        },
+        {
+          "command": "claude-sessions.hooks.uninstall",
+          "when": "view == claudeSessionsDashboard",
+          "group": "4_d@2"
+        },
+        {
+          "command": "claude-sessions.checkCliUpdates",
+          "when": "view == claudeSessionsDashboard",
+          "group": "2_b@4"
         }
       ],
       "view/item/context": [
@@ -309,28 +899,265 @@
         },
         {
           "command": "claude-sessions.peerBridge.send",
-          "when": "view == claudePeerBridge && viewItem == bridgeRemotePeer",
+          "when": "view == claudePeerBridgePane && viewItem == bridgeRemotePeer",
           "group": "inline@1"
+        },
+        {
+          "command": "claude-sessions.showLinks",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "inline@0"
+        },
+        {
+          "command": "claude-sessions.showLinks",
+          "when": "view == claudeSessionsNamed || view == claudeSessionsRecent",
+          "group": "navigation@1"
+        },
+        {
+          "command": "claude-sessions.locateLink",
+          "when": "viewItem == chatLocalLink",
+          "group": "inline@1"
+        },
+        {
+          "command": "claude-sessions.copyLink",
+          "when": "viewItem == chatLocalLink || viewItem == chatWebLink",
+          "group": "inline@2"
+        },
+        {
+          "command": "claude-sessions.focusSession",
+          "when": "viewItem == active-claude || viewItem == active-codex",
+          "group": "inline@1"
+        },
+        {
+          "command": "claudeSessions.review.openFile",
+          "when": "view == claudeSessionsChanges && viewItem == csmChangedFile",
+          "group": "inline"
+        },
+        {
+          "command": "claudeSessions.review.deleteNote",
+          "when": "view == claudeSessionsChanges && viewItem == csmNote",
+          "group": "inline"
+        },
+        {
+          "command": "claudeSessions.review.sendNotes",
+          "when": "view == claudeSessionsChanges && viewItem == csmNotes",
+          "group": "inline@1"
+        },
+        {
+          "command": "claudeSessions.review.clearNotes",
+          "when": "view == claudeSessionsChanges && viewItem == csmNotes",
+          "group": "inline@2"
         }
       ],
       "terminal/title/context": [
         {
           "command": "claude-sessions.nameCurrentSession",
           "group": "navigation"
+        },
+        {
+          "command": "claude-sessions.showLinks",
+          "group": "navigation@1"
         }
       ],
       "commandPalette": [
         {
           "command": "claude-sessions.nameCurrentSession"
+        },
+        {
+          "command": "claude-sessions.copyLink",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.locateLink",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.focusSession",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessions.review.openDiff",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessions.review.openNote",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessions.review.addNote",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessions.review.deleteNote",
+          "when": "false"
+        },
+        {
+          "command": "claudeSessions.review.openFile",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.openChat",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.focusIndex",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.assign",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.staff.attach",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.staff.detach",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.project.move",
+          "when": "false"
+        },
+        {
+          "command": "claude-sessions.project.rename",
+          "when": "false"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "claude-sessions.sendSelection",
+          "when": "editorHasSelection",
+          "group": "9_chat@1"
+        },
+        {
+          "command": "claude-sessions.sendComment",
+          "when": "editorTextFocus",
+          "group": "9_chat@2"
+        },
+        {
+          "command": "claude-sessions.sendDiagnostics",
+          "when": "editorTextFocus",
+          "group": "9_chat@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "claude-sessions.sendFile",
+          "group": "9_chat@1"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "claude-sessions.sendFile",
+          "group": "9_chat@1"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "claude-sessions.sendDiff",
+          "when": "scmProvider == git",
+          "group": "navigation"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "claudeSessions.review.addNote",
+          "when": "commentController == claudeSessionsReview",
+          "group": "inline"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "claudeSessions.review.deleteNote",
+          "when": "commentController == claudeSessionsReview && commentThread == csmNoteThread",
+          "group": "navigation"
         }
       ]
-    }
+    },
+    "keybindings": [
+      {
+        "command": "claude-sessions.showLinks",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l",
+        "when": "terminalFocus || focusedView == claudeSessionLinksPane"
+      },
+      {
+        "command": "claude-sessions.search",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k"
+      },
+      {
+        "command": "claude-sessions.focusNextWaiting",
+        "key": "ctrl+alt+j",
+        "mac": "cmd+alt+j"
+      },
+      {
+        "command": "claude-sessions.sendSelection",
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+1",
+        "mac": "cmd+alt+1",
+        "args": 0
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+2",
+        "mac": "cmd+alt+2",
+        "args": 1
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+3",
+        "mac": "cmd+alt+3",
+        "args": 2
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+4",
+        "mac": "cmd+alt+4",
+        "args": 3
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+5",
+        "mac": "cmd+alt+5",
+        "args": 4
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+6",
+        "mac": "cmd+alt+6",
+        "args": 5
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+7",
+        "mac": "cmd+alt+7",
+        "args": 6
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+8",
+        "mac": "cmd+alt+8",
+        "args": 7
+      },
+      {
+        "command": "claude-sessions.focusIndex",
+        "key": "ctrl+alt+9",
+        "mac": "cmd+alt+9",
+        "args": 8
+      }
+    ]
   },
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "package": "vsce package",
-    "install-extension": "code --install-extension claude-codex-session-manager-1.13.1.vsix"
+    "install-extension": "code --install-extension claude-codex-session-manager-2.4.0.vsix"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",

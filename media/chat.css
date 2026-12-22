@@ -1,0 +1,165 @@
+/* 对话视图：和侧栏同一套样式。字号只用 13 / 12 / 11，颜色只出现在 6px 状态点上。 */
+:root {
+  --fg: var(--vscode-foreground);
+  --dim: var(--vscode-descriptionForeground);
+  --fill: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
+  --fill-2: color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  --page: var(--vscode-editor-background);
+  --mono: var(--vscode-editor-font-family, ui-monospace, "SF Mono", Menlo, monospace);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; padding: 0; overflow: hidden;
+  color: var(--fg); background: var(--page);
+  font-family: var(--vscode-font-family, -apple-system, "PingFang SC", sans-serif);
+  font-size: 13px; line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+#app { height: 100%; display: flex; flex-direction: column; min-width: 0; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: left; }
+button:focus-visible, textarea:focus-visible { outline: none; }
+.ic { width: 16px; height: 16px; fill: currentColor; flex: none; display: block; }
+.col { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+/* 顶部一行 */
+.head { flex: none; box-shadow: 0 1px 0 var(--fill); }
+.head .col { height: 40px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dot { width: 6px; height: 6px; border-radius: 50%; flex: none; display: block; background: var(--fill-2); }
+.dot.working { background: var(--vscode-charts-blue, #3794ff); animation: pulse 2.4s ease-in-out infinite; }
+.dot.waiting { background: var(--vscode-charts-yellow, #d9a400); }
+.dot.blocked { background: var(--vscode-charts-red, #f14c4c); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot.working { animation: none; } }
+.st { flex: none; font-weight: 600; white-space: nowrap; }
+.meta { flex: 1; min-width: 0; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); white-space: nowrap; }
+.ring { width: 16px; height: 16px; flex: none; display: block; fill: none; stroke: var(--fill-2); stroke-width: 2; }
+.ring .v { stroke: var(--dim); stroke-linecap: round; }
+.ring.none .v { stroke: none; }
+.dot.warn { background: var(--vscode-charts-yellow, #d9a400); }
+.dot.crit { background: var(--vscode-charts-red, #f14c4c); }
+.tbtn {
+  flex: none; height: 26px; padding: 0 10px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; background: var(--fill); white-space: nowrap;
+}
+.tbtn:hover, .tbtn:focus-visible { background: var(--fill-2); }
+.tbtn .ic { width: 14px; height: 14px; color: var(--dim); }
+
+/* 消息列表。上下两端淡出，内容不会硬切在顶栏和输入框的边上。 */
+.scroll {
+  flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; position: relative;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 20px), transparent 100%);
+}
+.list { min-height: 100%; padding-top: 16px; padding-bottom: 28px; display: flex; flex-direction: column; gap: 12px; }
+.older { align-self: center; height: 24px; padding: 0 12px; border-radius: 8px; font-size: 12px; color: var(--dim); }
+.older:hover, .older:focus-visible { background: var(--fill); color: var(--fg); }
+.older:disabled { cursor: default; background: none; color: var(--dim); }
+.empty { margin: auto 0; padding: 24px 0; text-align: center; font-size: 12px; color: var(--dim); }
+
+/* 我发的：靠右的浅色气泡。新一轮开头多留一点空。 */
+.u { align-self: flex-end; max-width: 78%; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--fill); white-space: pre-wrap; overflow-wrap: anywhere; }
+.older + .u, .u:first-child { margin-top: 0; }
+/* 回答：不加底色，占满这一栏 */
+.a { min-width: 0; overflow-wrap: anywhere; }
+.a > :first-child { margin-top: 0; }
+.a > :last-child { margin-bottom: 0; }
+.a p { margin: 0 0 10px; white-space: pre-wrap; }
+.a h3, .a h4 { margin: 18px 0 6px; font-size: 13px; line-height: 20px; font-weight: 600; }
+.a ul, .a ol { margin: 0 0 10px; padding-left: 22px; }
+.a li { margin: 4px 0; }
+.a li > ul, .a li > ol { margin: 4px 0 0; padding-left: 20px; }
+.a li::marker { color: var(--dim); }
+.a hr { border: 0; height: 1px; background: var(--fill-2); margin: 16px 0; }
+.a a { color: inherit; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; cursor: pointer; }
+.a a:hover, .a a:focus-visible { text-decoration-color: var(--fg); outline: none; }
+.a code {
+  font-family: var(--mono); font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--fill);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.code { margin: 0 0 10px; border-radius: 8px; background: var(--fill); overflow: hidden; }
+.code .bar { height: 28px; padding: 0 4px 0 12px; display: flex; align-items: center; font-size: 11px; color: var(--dim); }
+.code .bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code .bar button { flex: none; height: 20px; padding: 0 8px; border-radius: 6px; font-size: 11px; }
+.code .bar button:hover, .code .bar button:focus-visible { background: var(--fill-2); color: var(--fg); }
+/* 长的代码行只在代码块里横向滚动，不撑宽页面 */
+.code pre { margin: 0; padding: 0 12px 10px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 18px; white-space: pre; overflow-wrap: normal; scrollbar-width: thin; tab-size: 4; }
+.grid { margin: 0 0 10px; overflow-x: auto; scrollbar-width: thin; }
+.grid table { border-collapse: collapse; font-size: 12px; line-height: 18px; }
+/* 短的格子不折行，长的格子按词折行；放不下时表格自己横向滚动 */
+.grid th, .grid td { min-width: 160px; padding: 6px 16px 6px 0; text-align: left; vertical-align: top; box-shadow: 0 1px 0 var(--fill-2); overflow-wrap: break-word; }
+.grid .nw { min-width: 0; white-space: nowrap; }
+.grid tr > :last-child { padding-right: 0; }
+.grid th { font-weight: 600; color: var(--dim); }
+
+/* 一串工具调用收成一行 */
+.tools { font-size: 12px; line-height: 18px; color: var(--dim); margin: -2px 0; min-width: 0; }
+.tools > button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 4px; margin-left: -4px; border-radius: 8px; }
+.tools > button:hover, .tools > button:focus-visible { background: var(--fill); color: var(--fg); }
+.tools > button .ic { width: 14px; height: 14px; transition: transform .12s; transform: rotate(-90deg); }
+.tools.open > button .ic { transform: none; }
+.tools ol { display: none; list-style: none; margin: 2px 0 4px; padding: 0; }
+.tools.open ol { display: block; }
+.tools li { display: flex; align-items: center; gap: 6px; height: 22px; min-width: 0; padding-left: 1px; }
+.tools li svg { width: 12px; height: 12px; flex: none; fill: currentColor; }
+.tools li.bad svg { color: var(--fg); }
+.tools li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
+.tools li b { font-family: var(--vscode-font-family, -apple-system, "PingFang SC", sans-serif); font-size: 12px; font-weight: 600; }
+.tools li.bad span { color: var(--fg); }
+.tools li i { flex: none; font-style: normal; font-size: 11px; }
+
+.pillwrap { position: relative; flex: none; height: 0; }
+.pill {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 5;
+  height: 26px; padding: 0 12px 0 8px; border-radius: 13px; font-size: 12px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--vscode-editorWidget-background, var(--vscode-menu-background, var(--page)));
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .28), 0 0 0 1px var(--fill-2);
+}
+.pill .ic { width: 14px; height: 14px; transform: rotate(180deg); color: var(--dim); }
+.pill:hover .ic, .pill:focus-visible .ic { color: var(--fg); }
+
+/* 底部输入框 */
+.foot { flex: none; padding-bottom: 14px; }
+.note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 2px 8px 12px; font-size: 12px; color: var(--dim); }
+.note span { flex: 1; min-width: 120px; }
+.note .tbtn { height: 24px; color: var(--fg); }
+.qrow { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.q { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 4px 0 12px; border-radius: 8px; background: var(--fill); font-size: 12px; color: var(--dim); min-width: 0; }
+.q span { flex: 1; min-width: 0; margin-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q button { flex: none; height: 20px; padding: 0 8px; border-radius: 6px; font-size: 11px; display: inline-flex; align-items: center; }
+.q button.x { width: 20px; padding: 0; justify-content: center; }
+.q button .ic { width: 12px; height: 12px; }
+.q button:hover, .q button:focus-visible { background: var(--fill-2); color: var(--fg); }
+.imgs { display: flex; gap: 6px; padding: 0 0 8px 12px; }
+.imgs img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; display: block; background: var(--fill); }
+.box { border-radius: 12px; background: var(--fill); padding: 10px 8px 8px 12px; }
+.box:focus-within { background: var(--fill-2); }
+.box textarea {
+  display: block; width: 100%; min-height: 20px; max-height: 200px; padding: 0 4px 0 0; margin: 0; resize: none;
+  border: 0; background: none; color: var(--fg); font: inherit; line-height: 20px; scrollbar-width: thin;
+}
+.box textarea::placeholder { color: var(--dim); }
+.acts { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.hint { flex: 1; min-width: 0; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fill { flex: none; height: 26px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.fill:hover, .fill:focus-visible { background: var(--fill-2); color: var(--fg); }
+.send {
+  flex: none; width: 28px; height: 28px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--fg); color: var(--page);
+}
+.send:focus-visible { box-shadow: 0 0 0 3px var(--fill-2); }
+.send:disabled, .fill:disabled { opacity: .4; cursor: default; }
+.fill:disabled:hover { background: none; color: var(--dim); }
+/* 窄的时候去掉提示文字，按钮靠右 */
+@media (max-width: 420px) {
+  .col { padding: 0 12px; }
+  .hint { visibility: hidden; }
+  .ctx .model { display: none; }
+  .tbtn { padding: 0 8px; }
+}

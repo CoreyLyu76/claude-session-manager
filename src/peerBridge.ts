@@ -3,6 +3,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
 import * as http from 'http';
+import { t } from './i18n';
 
 const PREFIX = 'claude-sessions.peerBridge.';
 const LOG_URI = vscode.Uri.parse('codex-peer-bridge:/communication.txt');
@@ -10,7 +11,6 @@ const CONFIG_URI = vscode.Uri.parse('codex-peer-bridge:/configuration.json');
 const CONFIG_LIMIT = 64 * 1024;
 const RESPONSE_LIMIT = 8 * 1024 * 1024;
 const MESSAGE_LIMIT = 16_000;
-const t = (zh: string, en: string): string => vscode.env.language.startsWith('zh') ? zh : en;
 
 interface BridgeConfig { endpoint: URL; token: string; localPeer: string }
 interface Peer { id: string; label: string; threadId: string; cwd: string; status: string; updatedAt?: string }
@@ -147,7 +147,7 @@ class PeerBridge implements vscode.TreeDataProvider<BridgeItem>, vscode.TextDocu
   private readonly timer: NodeJS.Timeout;
 
   constructor() {
-    const view = vscode.window.createTreeView('claudePeerBridge', { treeDataProvider: this, showCollapseAll: true });
+    const view = vscode.window.createTreeView('claudePeerBridgePane', { treeDataProvider: this, showCollapseAll: true });
     this.disposables.push(view, vscode.workspace.registerTextDocumentContentProvider('codex-peer-bridge', this),
       vscode.commands.registerCommand(PREFIX + 'refresh', () => this.refresh()),
       vscode.commands.registerCommand(PREFIX + 'send', (item?: BridgeItem) => this.send(item)),
